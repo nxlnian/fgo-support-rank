@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FGO 辅助从者排行 · 国服 / 日服数据</title>
+<style>
+/*__CSS__*/
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">FGO</div>
+        <div class="brand-text">
+          <h1>FGO 辅助从者排行</h1>
+          <p class="sub" id="metaLine">正在载入数据…</p>
+        </div>
+      </div>
+      <div class="server-switch" id="serverSwitch" role="group" aria-label="服务器">
+        <button type="button" data-server="cn" class="active" title="国服数据">国服</button>
+        <button type="button" data-server="jp" title="日服数据">日服</button>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="btn" id="btnAccount">我的角色 <span class="owned-badge" id="ownedBadge">0</span></button>
+        <button type="button" class="btn" id="btnUpdate">更新数据</button>
+        <button type="button" class="btn" id="btnRules">计分规则</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="top-filters filters" id="filterPanel" aria-label="筛选条件">
+      <div class="filters-head">
+        <span class="filters-title">查询条件</span>
+        <div class="search-row">
+          <div class="search-box">
+            <span class="search-ico" aria-hidden="true">⌕</span>
+            <input id="search" type="search" placeholder="昵称 / 多关键词 / #图鉴号" autocomplete="off" aria-label="搜索从者" title="支持空格分隔多关键词（需同时命中）、#284 精确图鉴号、常见昵称（如 c呆、杀狐、奥宝、CBA）">
+          </div>
+        </div>
+        <button type="button" class="link-btn filters-toggle" id="btnToggleFilters" aria-expanded="true" aria-controls="filterBody">收起查询条件 ▲</button>
+      </div>
+
+      <div id="filterBody">
+        <div class="quick-main-grid">
+          <div class="q-block q-tagmode">
+            <div class="fgroup-label">标签组合前置条件 <span class="help-tip" title="同时控制已选的「角色特性」与「效果包含」标签：同时拥有=已选特性与效果全部具备；拥有其一=命中已选特性/效果中的任意一个。职阶、色卡、星级、持有、宝具辅助与分数下限等基础条件始终全部满足">?</span></div>
+            <div class="seg tag-mode-seg" id="traitMode" role="group" aria-label="特性与效果标签组合方式">
+              <button type="button" data-mode="and" class="active">同时拥有</button>
+              <button type="button" data-mode="or">拥有其一</button>
+            </div>
+            <div class="tag-mode-hint" id="tagModeHint">已选特性与效果标签需全部同时具备</div>
+          </div>
+
+          <div class="q-block q-owned">
+            <div class="fgroup-label">持有 <span class="help-tip" title="点顶栏「我的角色」可导入账号数据或手动勾选；也可点列表中的星标一键标记">?</span></div>
+            <div class="chips seg-like owned-seg" id="ownedFilterChips" role="group" aria-label="持有筛选">
+              <button type="button" class="chip" data-owned-filter="all">全部<small id="ownedAllCount">0</small></button>
+              <button type="button" class="chip" data-owned-filter="owned">已拥有<small id="ownedYesCount">0</small></button>
+              <button type="button" class="chip" data-owned-filter="unowned">未拥有<small id="ownedNoCount">0</small></button>
+            </div>
+            <div class="owned-hint-line" id="ownedHint" hidden></div>
+          </div>
+
+          <div class="q-block q-np">
+            <div class="fgroup-label">宝具辅助 <span class="help-tip" title="默认不计入宝具：所有榜单只计算技能1/2/3的辅助效果与效果包含筛选；切到「计入宝具」后宝具效果也计分">?</span></div>
+            <div class="chips seg-like np-seg" id="npToggleChips" role="group" aria-label="是否计算宝具辅助能力">
+              <button type="button" class="chip small" data-np="1">计入宝具</button>
+              <button type="button" class="chip small" data-np="0">不计入宝具</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="quick-sub-row">
+          <div class="quick-inline-group">
+            <span class="fgroup-label-inline">宝具色卡</span>
+            <div class="quick-row chips" id="cardChips" aria-label="宝具色卡"></div>
+          </div>
+          <div class="quick-inline-group">
+            <span class="fgroup-label-inline">星级</span>
+            <div class="quick-row chips rarity-chips" id="rarityChips" aria-label="星级"></div>
+          </div>
+          <button type="button" class="btn more-toggle-btn" id="btnMoreFilters" aria-expanded="false" aria-controls="filterMore">展开更多筛选 ▼</button>
+        </div>
+
+        <div class="filter-more" id="filterMore" hidden>
+          <div class="more-grid">
+            <div class="more-block more-parts">
+              <div class="filter-block-head">
+                <span class="filter-block-title">增伤口径</span>
+                <span class="help-tip" title="可多选分项：魔放 / 特攻威力 / 降耐性为下拉选择（同组单选、不同分组可同时选）；标准增伤榜默认 = 攻击提升 + 魔放（红/蓝/绿）+ 宝具威力，不含特攻、EX 与特性限定；选择分项后进入自选榜按自选合计排序，增伤维度下限同步按自选合计筛选">?</span>
+              </div>
+              <div class="chips" id="partChips" role="group" aria-label="增伤口径（可多选分项）"></div>
+            </div>
+
+            <div class="more-block" id="foldClass">
+              <div class="filter-block-head"><span class="filter-block-title">职阶筛选</span><span class="fold-count" id="classCount">未选</span></div>
+              <div class="chips" id="classChips"></div>
+            </div>
+
+            <div class="more-block" id="foldAttrs">
+              <div class="filter-block-head"><span class="filter-block-title">属性与阵营</span><span class="fold-count" id="attrCount">未选</span></div>
+              <div class="attr-mini-grid">
+                <div><div class="mini-label">属性</div><div class="chips" id="attrChips"></div></div>
+                <div><div class="mini-label">性别</div><div class="chips" id="genderChips"></div></div>
+                <div><div class="mini-label">立场</div><div class="chips" id="align1Chips"></div></div>
+                <div><div class="mini-label">倾向</div><div class="chips" id="align2Chips"></div></div>
+              </div>
+            </div>
+
+            <div class="more-block more-traits" id="foldTraits">
+              <div class="filter-block-head"><span class="filter-block-title">角色特性筛选</span><span class="fold-count" id="traitCount">未选</span></div>
+              <div class="traits-tools">
+                <input type="search" id="traitSearch" placeholder="搜索特性，如：龙、神性…" autocomplete="off" aria-label="搜索特性">
+              </div>
+              <div id="traitGroups" class="trait-groups-grid"></div>
+            </div>
+
+            <div class="more-block more-effects" id="foldEffects" title="筛选跟随「宝具辅助」开关与上方「同时拥有 / 拥有其一」前置条件">
+              <div class="filter-block-head"><span class="filter-block-title">效果包含</span><span class="fold-count" id="effectCount">未选</span></div>
+              <div class="chips" id="effectChips"></div>
+              <div class="block-note">「同时拥有」需全部效果具备；「拥有其一」与上方已选特性合并命中其一即可</div>
+            </div>
+
+            <div class="more-block more-mins">
+              <div class="filter-block-head"><span class="filter-block-title">维度下限</span></div>
+              <div class="mins more-mins-grid" id="minInputs"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="main-col">
+      <div class="dim-bar">
+        <nav class="dim-tabs" id="dimTabs" aria-label="榜单维度"></nav>
+      </div>
+
+      <section class="list-head">
+        <div class="summary" id="activeSummary"></div>
+        <div class="list-meta">
+          <div class="preset-wrap">
+            <button type="button" class="btn" id="presetBtn" aria-expanded="false" aria-controls="presetPanel">筛选预设 ▾</button>
+            <div class="preset-pop" id="presetPanel" hidden>
+              <div id="presetList"></div>
+              <div class="preset-save">
+                <input type="text" id="presetNameInput" maxlength="30" placeholder="新预设名称…" aria-label="预设名称">
+                <button type="button" class="btn primary-sm" id="btnSavePreset">保存</button>
+              </div>
+              <div class="preset-status" id="presetStatus"></div>
+            </div>
+          </div>
+          <label class="switch-label" title="隐藏当前榜主分为 0 的从者">
+            <input type="checkbox" id="hideZeroToggle">隐藏0分
+          </label>
+          <label class="switch-label" title="隐藏已满羁绊的从者：10绊且未使用梦火的从者，以及15绊从者（需要导入含羁绊的数据）">
+            <input type="checkbox" id="hideMaxBondToggle">隐藏满羁绊
+          </label>
+          <span class="count-text">共 <b id="resultCount">0</b> 位</span>
+          <span class="hidden-zero-note" id="hiddenZeroNote"></span>
+          <button type="button" class="link-btn" id="btnClear">清空筛选</button>
+        </div>
+      </section>
+
+      <section class="rank-list" id="rankList" aria-live="polite"></section>
+
+      <footer class="foot">
+        <p><span id="footServer">国服</span> · 数据来源：Atlas Academy nice_servant.json（<span id="footCount">448</span> 名可玩从者）· 数据日期 <span id="footDate"></span></p>
+        <p>计分口径：1% = 1 点；技能取最新强化版 Lv10，宝具取 NP1；标准榜只统计对己方生效的增益（不含自身增益与对敌减益），自选榜可另选降防 / 色卡耐性下降；五个维度各自独立计分，不合计总分。搜索支持昵称、空格多关键词与 #图鉴号精确匹配。</p>
+      </footer>
+    </div>
+  </main>
+
+  <div class="drawer-mask" id="drawerMask" hidden></div>
+  <aside class="drawer" id="drawer" aria-hidden="true" aria-label="从者详情">
+    <button type="button" class="drawer-close" id="drawerClose" aria-label="关闭">×</button>
+    <div class="drawer-body" id="drawerBody"></div>
+  </aside>
+
+  <div class="modal-mask" id="rulesModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
+      <button type="button" class="drawer-close" id="rulesClose" aria-label="关闭">×</button>
+      <h2 id="rulesTitle">计分规则</h2>
+      <div class="rules-body">
+        <p>五个维度<strong>各自独立计分、独立排行，不合计总分</strong>。1 点 = 单个己方从者能获得 1% 的该维度增益（技能按最新强化版 Lv10、宝具按 NP1 取值）。评分按单个目标累计：群体效果只计 1 份（不乘队友人数），同时另有单体效果时叠加到同一名队友；持续回合不折算；自身增益、对敌减益不计。</p>
+        <table>
+          <thead><tr><th>维度</th><th>计入的效果</th></tr></thead>
+          <tbody>
+            <tr><td><span class="dim-dot atk"></span>增伤</td><td>攻击力提升、红/蓝/绿指令卡性能提升（魔放）、宝具威力提升、宝具威力提升促进（标准增伤榜默认只计这三类，<strong>不含特攻与额外攻击（EX）</strong>；额外攻击属于 EX 增伤，默认不计入标准增伤榜，也不计入「全部魔放」）</td></tr>
+            <tr><td><span class="dim-dot charge"></span>充能</td><td>宝具值增加（即时充能），群体与单体效果按同一名单体可获得的数值相加（如群体 30% + 单体 20% = 50）</td></tr>
+            <tr><td><span class="dim-dot crit"></span>暴击</td><td>暴击威力提升、暴击率提升、暴击星掉落率提升</td></tr>
+            <tr><td><span class="dim-dot def"></span>生存</td><td>防御力提升、弱化耐性提升、被暴击耐性提升、生命回复量提升</td></tr>
+            <tr><td><span class="dim-dot util"></span>功能</td><td>强化付与成功率提升</td></tr>
+          </tbody>
+        </table>
+        <p>宝具值获取提升、每回合获得宝具值、宝具过充能、无敌、对肃正防御、回避、毅力、弱化解除、冷却缩减、出星、无敌贯通等效果<strong>不计分</strong>，作为「功能标签」展示并可用于筛选（其中宝具值获取提升、每回合获得宝具值仍保留「宝具值获取」「回合充能」筛选项）。</p>
+        <p><strong>同源魔放 / 耐性不叠加</strong>：同一技能 / 宝具同时提升多种指令卡（如 Quick / Arts / Buster 各 20%）或同时降低多种指令卡耐性时，只按单张指令卡能获得的最高值计一次，不会把多种颜色相加；自选魔放 / 耐性时选择多种色卡同样只计一次。</p>
+        <p><strong>特性限定效果</strong>：仅对特定特性 / 性别 / 阵营等生效的增益（如“仅限[神性]：己方全体攻击力提升 20%”）<strong>不计入标准榜、维度下限（按标准榜时）和效果筛选</strong>；在<strong>自选榜</strong>中会按对应分项计入（详情中显示为已计分并标注“仅限[神性]”）。</p>
+        <p><strong>降防 / 色卡耐性下降（仅自选榜）</strong>：增伤口径新增「降防」（敌方防御力下降）与「降耐性」（敌方红/蓝/绿指令卡耐性下降，可在下拉中选择全部耐性或具体色卡）；它们是新增的自选增伤分项，不计入标准增伤榜，选择后按所选合计排序并受宝具辅助开关、维度下限联动影响。</p>
+        <p><strong>维度下限联动</strong>：未选择增伤口径时，增伤下限按标准增伤榜分值筛选；选择任意增伤口径进入自选榜后，增伤下限自动切换为按「自选合计」筛选（输入框标签与已选摘要都会显示为「自选合计」），其余维度下限仍按各自标准榜分值筛选。</p>
+        <p><strong>宝具辅助开关</strong>：筛选区「宝具辅助」可选择「计入宝具」或「不计入宝具」，对<strong>所有榜单</strong>生效（增伤 / 充能 / 暴击 / 生存 / 功能 / 自选榜，包括维度下限、排序与「效果包含」筛选）。<strong>默认「不计入宝具」</strong>：所有榜单只计算技能1/2/3的辅助效果，宝具效果不计分，并在详情中标为未计入，此时「效果包含」只匹配技能提供的效果；切到「计入宝具」后宝具效果也计分，「效果包含」同时匹配宝具提供的效果，摘要栏会出现「计入宝具」标签，点击即可恢复默认的不计入宝具。</p>
+        <p><strong>标准增伤榜</strong>默认只计算「攻击提升 + 魔放（红/蓝/绿）+ 宝具威力」，<strong>不含特攻、额外攻击（EX）与特性限定</strong>；额外攻击属于 EX 增伤，不计入标准增伤榜，也不计入「全部魔放」。筛选区「增伤口径」可多选分项：不选时按上方标准榜单维度排名；选择任意一项或多项后进入「自选榜」，按所选分项分数合计排序，并在列表与详情中显示自选合计。<strong>魔放</strong>在下拉中选择口径（全部魔放 / 红卡 / 蓝卡 / 绿卡，额外攻击（EX）为独立选项）；<strong>特攻威力</strong>在下拉中选择全部特攻或具体特攻对象；<strong>魔放 / 特攻威力 / 降耐性</strong>各自同组单选、不同分组可同时选中，降耐性可选全部耐性或红卡 / 蓝卡 / 绿卡。<strong>降防 / 降耐性</strong>为自选榜新增的对敌减益分项。查询条件面板可通过「收起查询条件 / 展开查询条件」折叠（保留搜索与快筛区）。点开从者或点击星标可查看详情与标记持有。</p>
+        <p><strong>搜索与列表</strong>：搜索支持昵称（如 c呆、杀狐、奥宝）、空格分隔多关键词（需同时命中，如「阿尔托莉雅 卡斯特」）、<code>#284</code> 或 <code>284</code> 精确匹配图鉴号（不再带出 #128、#280）。分数相同时并列同名次；同分按图鉴号升序排列；「隐藏0分」只隐藏当前主榜分数为 0 的条目，不改变筛选本身。星标按钮可一键标记 / 取消「我的角色」，「筛选预设」可保存当前筛选组合供一键切换。</p>
+        <p class="rules-example">示例（默认不计入宝具）：奥伯龙 = 增伤 180 / 充能 70（群体 20 + 单体 50）；阿尔托莉雅·卡斯特 = 增伤 70（攻击 20 + 蓝放 50；宝具攻击 30 未计入）/ 充能 50（群体 30 + 单体 20）；斯忒诺 = 标准增伤 40（S2 三色魔放只计 20 + S3 基础攻击 20；仅[神性]20 标准榜未计入，自选「攻击提升」时计入为 40）；幼体／提亚马特 = 增伤 40（多色魔放只计 20 + 攻击 20）/ 充能 30 / 暴击 50 / 生存 0；Ｕ－奥尔加玛丽 = 增伤 50（攻击 20 + 红放 30；EX 增伤 100 不计入）/ 充能 30 / 暴击 50。切到「计入宝具」后：卡斯特增伤 100、提亚马特增伤 70 / 暴击 100 / 生存 50、所长增伤 60 / 充能 40（宝具额外 10 仅限特定特性不计入标准榜）。</p>
+      </div>
+    </div>
+  </div>
+<div class="modal-mask" id="updateModal" hidden>
+    <div class="modal update-modal" role="dialog" aria-modal="true" aria-labelledby="updateTitle">
+      <button type="button" class="drawer-close" id="updateClose" aria-label="关闭">×</button>
+      <h2 id="updateTitle">更新数据</h2>
+      <div class="update-info" id="updateInfo"></div>
+      <p class="update-note">更新会从 Atlas Academy 下载<strong>当前选中服务器</strong>的完整从者数据（约 55–67 MB），在浏览器内重新计算五维分并保存到浏览器缓存，立即生效。需要联网，耗时取决于网速。</p>
+      <div class="update-progress" id="updateProgress" hidden>
+        <div class="update-track"><div class="update-bar" id="updateBar"></div></div>
+        <div class="update-stage" id="updateStage"></div>
+      </div>
+      <div class="update-status" id="updateStatus" role="status"></div>
+      <div class="update-actions">
+        <button type="button" class="primary-btn" id="btnStartUpdate">开始更新</button>
+        <button type="button" class="secondary-btn" id="btnCancelUpdate" hidden>取消更新</button>
+        <button type="button" class="secondary-btn" id="btnRestoreBuiltin" hidden>恢复内置数据</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-mask" id="accountModal" hidden>
+    <div class="modal account-modal" role="dialog" aria-modal="true" aria-labelledby="accountTitle">
+      <button type="button" class="drawer-close" id="accountClose" aria-label="关闭">×</button>
+      <h2 id="accountTitle">我的角色</h2>
+      <div class="update-info" id="accountInfo"></div>
+      <div class="account-manual-row">
+        <button type="button" class="primary-btn" id="btnManualOwned">手动勾选已有从者</button>
+        <span class="muted">也可直接在榜单点星标标记；或在此批量勾选</span>
+      </div>
+      <p class="update-note">本页是离线单文件网页，<strong>不会直接登录你的游戏账号</strong>。可以导入已有工具导出的账号数据自动识别拥有的从者，解析只在浏览器本机进行、不会上传：<strong>Chaldea 用户数据</strong>（userdata.json / chaldea-userdata-*.json）、<strong>FGO 登录抓包响应</strong>（国服 ey 开头的文本 / 日服 JSON）、<strong>stats.fate-go.top 等工具导出的原始 JSON</strong>。</p>
+      <div class="account-file-row">
+        <button type="button" class="primary-btn" id="btnPickAccountFile">选择账号数据文件</button>
+        <input type="file" id="accountFile" accept=".json,.txt,.php,application/json,text/plain" hidden>
+        <span class="muted">支持 JSON / TXT，也可以把文件拖到下方区域</span>
+      </div>
+      <div class="account-drop" id="accountDrop">
+        <textarea id="accountText" spellcheck="false" placeholder="也可以把 Chaldea 用户数据、FGO 登录抓包响应或 stats 导出的原始 JSON 粘贴到这里，再点「解析并预览」…"></textarea>
+        <div class="account-import-actions">
+          <button type="button" class="secondary-btn" id="btnParseAccount">解析并预览</button>
+          <button type="button" class="link-btn" id="btnClearAccountText">清空文本</button>
+        </div>
+      </div>
+      <div class="account-preview" id="accountPreview" hidden></div>
+      <div class="update-status" id="accountStatus" role="status"></div>
+      <div class="update-actions account-actions">
+        <button type="button" class="secondary-btn" id="btnClearOwned">清空当前服务器勾选</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-mask picker-mask" id="ownedPickerModal" hidden>
+    <div class="modal owned-picker-modal" role="dialog" aria-modal="true" aria-labelledby="ownedPickerTitle">
+      <button type="button" class="drawer-close" id="ownedPickerClose" aria-label="关闭">×</button>
+      <h2 id="ownedPickerTitle">手动勾选已有从者</h2>
+      <div class="owned-picker-info" id="ownedPickerInfo"></div>
+      <div class="owned-picker-tools">
+        <div class="search-box">
+          <span class="search-ico" aria-hidden="true">⌕</span>
+          <input id="ownedPickerSearch" type="search" placeholder="搜索从者名 / 图鉴号 / 职阶 / 色卡，如：卡斯特、#284、术士" autocomplete="off" aria-label="搜索要勾选的从者">
+        </div>
+        <div class="chips" id="ownedPickerFilter" role="group" aria-label="勾选状态">
+          <button type="button" class="chip small" data-pick-filter="all">全部</button>
+          <button type="button" class="chip small" data-pick-filter="owned">已勾选</button>
+          <button type="button" class="chip small" data-pick-filter="unowned">未勾选</button>
+        </div>
+      </div>
+      <div class="owned-picker-bulk">
+        <button type="button" class="secondary-btn" id="btnOwnedPickVisible">勾选当前列表</button>
+        <button type="button" class="secondary-btn" id="btnOwnedUnpickVisible">取消当前列表</button>
+        <span class="muted" id="ownedPickerVisibleHint"></span>
+      </div>
+      <ul class="owned-picker-list" id="ownedPickerList" aria-label="从者列表"></ul>
+      <div class="owned-picker-foot">
+        <span class="muted">勾选即时保存到当前服务器的浏览器本地</span>
+        <button type="button" class="primary-btn" id="ownedPickerDone">完成</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const DATA = /*__DATA__*/;
+/*__JS__*/
+</script>
+</body>
+</html>

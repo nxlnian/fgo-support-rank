@@ -1,0 +1,24 @@
+# 个人账号数据（登录抓包 / Chaldea 用户数据导出等）只留在本地，禁止提交或推送
+fgo-*-original-*.json
+*userdata*.json
+chaldea-userdata*.json
+chaldea-*.json
+
+# Atlas Academy 原始从者数据（CN 约 57MB / JP 约 67MB）：不随仓库分发，每个使用者自行下载（见 README）
+fgo-support-rank/data/
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+
+# 本地工具状态
+.superpowers/
+
+# 本地 AI 助手开发规范（含本机路径），不上传
+AGENTS.md
+
+# 构建产物（由 scripts/build_data.py 从原始数据重新生成）
+build/
+
+# 本地文档：验收截图与 AI 开发过程稿，不随仓库分发
+docs/
