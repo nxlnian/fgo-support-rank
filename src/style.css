@@ -188,10 +188,13 @@ button { cursor: pointer; }
   border: 1px solid var(--line); background: #fafbfd; color: #3d475c;
   border-radius: 7px; padding: 3px 6px; font-size: 12px; line-height: 1.5;
   cursor: pointer; outline: none;
+  /* 锁定浅色方案：系统深色模式下原生下拉弹层仍为浅底，避免选项深底深字 */
+  color-scheme: light;
 }
 .chip-select:hover { border-color: #c7d1e0; background: #f4f7fc; }
 .chip-select.active { background: var(--navy); border-color: var(--navy); color: #fff; }
-.chip-select.active option { color: #1f2937; }
+/* 选项同时固定文字色与背景色（选中后 .active 的白色文字不会带进弹层） */
+.chip-select option { color: #1f2937; background: #fff; }
 .chip-select:disabled { opacity: .5; cursor: not-allowed; }
 .part-select { max-width: 170px; text-overflow: ellipsis; }
 .chip.card-chip.arts { color: #2860c4; background: #f2f7ff; border-color: #cfe0fc; }

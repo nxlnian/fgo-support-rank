@@ -1110,4 +1110,74 @@ const jpOnly = JP.servants.filter((s) => !cnNos.has(s.no));
   assert.deepStrictEqual(app.stickyHeaderTops(-5, NaN), { dimBarTop: 0, headTop: 0 });
 }
 
+// 53. 职阶 / 角色特性计数（分面计数）随当前筛选变化：选「已拥有」后按已拥有统计，且不因自身分面已选而清零
+{
+  assert.strictEqual(typeof app.facetCounts, "function", "应导出 facetCounts");
+  const sum = (obj) => Object.values(obj).reduce((a, b) => a + b, 0);
+
+  // 未筛选：与全服原始统计一致
+  const allState = app.makeDefaultState();
+  const allCounts = app.facetCounts(S, allState, new Set());
+  const rawCls = {};
+  const rawTraits = {};
+  S.forEach((s) => {
+    rawCls[s.cls] = (rawCls[s.cls] || 0) + 1;
+    s.traits.forEach((t) => { rawTraits[t] = (rawTraits[t] || 0) + 1; });
+  });
+  assert.deepStrictEqual(allCounts.classes, rawCls, "未筛选时职阶计数 = 全服统计");
+  assert.deepStrictEqual(allCounts.traits, rawTraits, "未筛选时特性计数 = 全服统计");
+  assert.strictEqual(sum(allCounts.classes), S.length, "职阶计数合计 = 全服人数");
+
+  // 已拥有：职阶计数合计 = 已拥有人数，逐项 = 已拥有中该职阶人数；特性同理
+  const owned = new Set(S.filter((_, i) => i % 3 === 0).map((s) => s.id));
+  const ownedServants = S.filter((s) => owned.has(s.id));
+  assert.ok(ownedServants.length > 0 && ownedServants.length < S.length);
+  const ownedState = Object.assign(app.makeDefaultState(), { ownedFilter: "owned" });
+  const ownedCounts = app.facetCounts(S, ownedState, owned);
+  assert.strictEqual(sum(ownedCounts.classes), ownedServants.length, "已拥有：职阶计数合计 = 已拥有人数");
+  for (const c of Object.keys(allCounts.classes)) {
+    const expect = ownedServants.filter((s) => s.cls === c).length;
+    assert.strictEqual(ownedCounts.classes[c] || 0, expect, `已拥有：${c} 职阶计数`);
+  }
+  assert.strictEqual(ownedCounts.traits.divine || 0,
+    ownedServants.filter((s) => s.traits.includes("divine")).length, "已拥有：神性计数");
+  assert.ok(sum(ownedCounts.traits) < sum(allCounts.traits), "已拥有：特性计数应随持有收窄");
+
+  // 未拥有：合计 = 全服 - 已拥有
+  const unownedState = Object.assign(app.makeDefaultState(), { ownedFilter: "unowned" });
+  const unownedCounts = app.facetCounts(S, unownedState, owned);
+  assert.strictEqual(sum(unownedCounts.classes), S.length - ownedServants.length, "未拥有：职阶计数合计");
+
+  // 选了职阶：职阶自身计数不因已选而清零（其他职阶仍显示人数），特性计数按该职阶收窄
+  const clsState = Object.assign(app.makeDefaultState(), { ownedFilter: "owned" });
+  clsState.classes.add("saber");
+  const clsCounts = app.facetCounts(S, clsState, owned);
+  assert.deepStrictEqual(clsCounts.classes, ownedCounts.classes, "已选职阶时职阶计数不变（排除自身分面条件）");
+  const ownedSabers = ownedServants.filter((s) => s.cls === "saber");
+  assert.strictEqual(clsCounts.traits.divine || 0,
+    ownedSabers.filter((s) => s.traits.includes("divine")).length, "特性计数按 已拥有+剑士 收窄");
+
+  // 选了特性（同时拥有）：特性自身计数不因已选而收窄，职阶计数按特性收窄
+  const trState = Object.assign(app.makeDefaultState(), { ownedFilter: "owned" });
+  trState.traits.add("divine");
+  const trCounts = app.facetCounts(S, trState, owned);
+  assert.deepStrictEqual(trCounts.traits, ownedCounts.traits, "同时拥有：已选特性时特性计数不因自身选择变化");
+  assert.strictEqual(sum(trCounts.classes),
+    ownedServants.filter((s) => s.traits.includes("divine")).length, "职阶计数按已选特性收窄");
+
+  // 拥有其一（OR）：特性与效果同属 OR 条件，统计特性时同时排除已选效果；职阶计数仍按已选效果收窄
+  const orState = Object.assign(app.makeDefaultState(), { ownedFilter: "owned", traitMode: "or" });
+  orState.effects.add("charge");
+  const orCounts = app.facetCounts(S, orState, owned);
+  assert.deepStrictEqual(orCounts.traits, ownedCounts.traits, "拥有其一：特性计数不受已选效果影响");
+  assert.strictEqual(sum(orCounts.classes),
+    ownedServants.filter((s) => app.effectKeysFor(s, false).has("charge")).length, "拥有其一：职阶计数仍按已选效果收窄");
+
+  // 搜索词同样驱动两个计数
+  const qState = Object.assign(app.makeDefaultState(), { q: "卡斯特" });
+  const qRows = app.filterAndSort(S, qState).length;
+  const qCounts = app.facetCounts(S, qState, new Set());
+  assert.strictEqual(sum(qCounts.classes), qRows, "搜索时职阶计数合计 = 搜索结果数");
+}
+
 console.log("app logic tests OK");

@@ -195,10 +195,13 @@ button { cursor: pointer; }
   border: 1px solid var(--line); background: #fafbfd; color: #3d475c;
   border-radius: 7px; padding: 3px 6px; font-size: 12px; line-height: 1.5;
   cursor: pointer; outline: none;
+  /* 锁定浅色方案：系统深色模式下原生下拉弹层仍为浅底，避免选项深底深字 */
+  color-scheme: light;
 }
 .chip-select:hover { border-color: #c7d1e0; background: #f4f7fc; }
 .chip-select.active { background: var(--navy); border-color: var(--navy); color: #fff; }
-.chip-select.active option { color: #1f2937; }
+/* 选项同时固定文字色与背景色（选中后 .active 的白色文字不会带进弹层） */
+.chip-select option { color: #1f2937; background: #fff; }
 .chip-select:disabled { opacity: .5; cursor: not-allowed; }
 .part-select { max-width: 170px; text-overflow: ellipsis; }
 .chip.card-chip.arts { color: #2860c4; background: #f2f7ff; border-color: #cfe0fc; }
@@ -2209,6 +2212,26 @@ function filterAndSort(servants, state, owned) {
   );
 }
 
+/**
+ * 职阶 / 角色特性分面计数：按当前筛选条件（含持有：全部/已拥有/未拥有）统计人数。
+ * 统计某一分面时排除该分面自身的已选条件，已选「剑士」不会把其他职阶清零、已选「神性」不会把特性数字锁死；
+ * 「拥有其一」(or) 模式下特性与效果同属一个 OR 条件，统计特性时同时排除 effects；「同时拥有」(and) 模式保留已选效果。
+ */
+function facetCounts(servants, state, owned) {
+  const classState = Object.assign({}, state, { classes: new Set() });
+  const traitState = Object.assign({}, state, { traits: new Set() });
+  if (state.traitMode === "or") traitState.effects = new Set();
+  const classes = {};
+  const traits = {};
+  for (const sv of servants) {
+    if (matchesFilter(sv, classState, owned)) classes[sv.cls] = (classes[sv.cls] || 0) + 1;
+    if (matchesFilter(sv, traitState, owned)) {
+      for (const t of sv.traits) traits[t] = (traits[t] || 0) + 1;
+    }
+  }
+  return { classes, traits };
+}
+
 /* ---------- account data parsing (pure) ---------- */
 
 function toIntId(v) {
@@ -2908,6 +2931,21 @@ function updateFoldCounts() {
   updateMoreFilterBtn();
 }
 
+/** 刷新职阶 / 角色特性 chip 上的人数（只改数字，不重排 chip 顺序）：跟随当前筛选与持有标记实时变化 */
+function updateFacetCounts(owned) {
+  if (!VIEW || !state) return;
+  const own = owned === undefined ? (SERVER_OWNED ? SERVER_OWNED[state.server] : null) : owned;
+  const { classes, traits } = facetCounts(VIEW.servants, state, own);
+  qsa("#classChips .chip[data-cls]").forEach((chip) => {
+    const el = chip.querySelector("small");
+    if (el) el.textContent = String(classes[chip.dataset.cls] || 0);
+  });
+  qsa("#traitGroups .trait-chip[data-trait]").forEach((chip) => {
+    const el = chip.querySelector("small");
+    if (el) el.textContent = String(traits[chip.dataset.trait] || 0);
+  });
+}
+
 function syncUI() {
   const search = qs("#search");
   if (search && search.value !== state.q) search.value = state.q;
@@ -3131,6 +3169,7 @@ function updateRowNodeEl(el, sv, rank, owned, focusMeta) {
 function render() {
   const owned = SERVER_OWNED ? SERVER_OWNED[state.server] : null;
   const bonds = SERVER_BONDS ? SERVER_BONDS[state.server] : null;
+  updateFacetCounts(owned);
   const matched = filterAndSort(VIEW.servants, state, owned);
   const { rows: viewRows, hiddenZero, hiddenMaxBond } = visibleRowsFor(matched, state, bonds);
   const countEl = qs("#resultCount");
@@ -3924,7 +3963,13 @@ function updateMetaUI() {
   const label = SERVER_LABEL[state.server] || state.server;
   const cachedAt = SERVER_META[state.server] ? SERVER_META[state.server].cachedAt : null;
   const cacheNote = cachedAt ? ` · 浏览器缓存 ${fmtTime(cachedAt)}` : "";
-  qs("#metaLine").textContent = `${label} · ${meta.dex} 名从者 · 数据日期 ${meta.date} · ${meta.source}${cacheNote}`;
+  const fullText = `${label} · ${meta.dex} 名从者 · 数据日期 ${meta.date} · ${meta.source}${cacheNote}`;
+  const metaEl = qs("#metaLine");
+  if (metaEl) {
+    metaEl.textContent = fullText;
+    // 副标题超长（如带浏览器缓存时间）会被省略号截断：完整文本同步到 title，鼠标悬停即可看全
+    metaEl.title = fullText;
+  }
   qs("#footServer").textContent = label;
   qs("#footCount").textContent = meta.dex;
   qs("#footDate").textContent = meta.date;
@@ -4950,6 +4995,7 @@ if (typeof module !== "undefined" && module.exports) {
     DIM_KEYS, CARD_INFO, CLASS_ZH, ATTR_ZH, GENDER_ZH, ALIGN1_ZH, ALIGN2_ZH,
     EFFECT_FILTERS, SCORE_PARTS, CARD_COLOR_PARTS, RES_COLOR_PARTS, makeDefaultState, matchesQuery, matchesFilter, sortServants,
     filterAndSort, filterOwnedPicker, buildActiveChips, fmtNum, decodeBase64Text,
+    facetCounts,
     parseAccountText, matchServantIds, resolveAccountImport, scoreFor, skillKindZh, scoreForParts,
     partMatches, partLabel, effectIncludedInCurrentWeights,
     partGroupKey, setGroupPart,

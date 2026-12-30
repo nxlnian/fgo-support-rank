@@ -153,6 +153,29 @@ class TestBuildFromFiles(unittest.TestCase):
         self.assertLess(html.index('id="traitMode"'), t_start)
         self.assertNotIn('grid-template-columns: 238px', html, "不应再保留左侧 238px 侧栏列宽")
 
+    def test_part_select_options_readable_under_dark_color_scheme(self):
+        html = build_site.build_from_files()
+        css = html.split("<style>", 1)[1].split("</style>", 1)[0]
+        # 系统深色模式下原生下拉弹层会被渲染成深底：下拉必须锁定浅色方案，
+        # 并要求 option 同时固定深色文字 + 浅色背景，避免选中后（.active）出现深底深字。
+        self.assertRegex(css, r"\.chip-select\s*\{[^}]*color-scheme:\s*light",
+                         "下拉需声明 color-scheme: light，避免弹层跟随系统深色变深底")
+        self.assertRegex(css, r"\.chip-select\s+option\s*\{[^}]*color:\s*#1f2937",
+                         "下拉选项需固定深色文字")
+        self.assertRegex(css, r"\.chip-select\s+option\s*\{[^}]*background:\s*#fff",
+                         "下拉选项需固定浅色背景")
+
+    def test_topbar_meta_line_has_full_title_tooltip(self):
+        html = build_site.build_from_files()
+        # 顶栏副标题超长会被省略号截断：必须把完整文本同步到 title，悬停时可看清全部信息
+        for token in ("metaEl.title = fullText", "metaEl.textContent = fullText"):
+            self.assertIn(token, html)
+
+    def test_facet_counts_follow_current_filters(self):
+        html = build_site.build_from_files()
+        for token in ("function facetCounts(", "function updateFacetCounts(", "updateFacetCounts(owned);"):
+            self.assertIn(token, html)
+
     def test_sticky_header_offsets_follow_measured_heights(self):
         html = build_site.build_from_files()
         for token in (
